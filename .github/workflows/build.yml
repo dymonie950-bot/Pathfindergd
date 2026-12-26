@@ -8,10 +8,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Unzip and fix
+        with:
+          fetch-depth: 0
+      - name: Unzip the newest gggyuuukjg zip
         run: |
-          unzip -q gggyuuukjg.zip -d mod
-          sed -i '1i #include <asp/fs/fs.hpp>' mod/src/game/Bot.cpp
+          for f in gggyuuukjg*.zip; do echo "$(git log -1 --format=%ct -- "$f") $f"; done | sort -n | tail -n 1 | cut -d' ' -f2- > /tmp/zip
+          echo "Using: $(cat /tmp/zip)"
+          unzip -q "$(cat /tmp/zip)" -d mod
+          grep '"version"' mod/mod.json
       - uses: geode-sdk/build-geode-mod@main
         id: build
         with:
