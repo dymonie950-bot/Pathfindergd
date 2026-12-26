@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unzip Pathfinder source
-        run: unzip -o PathfinderGD-Upload-Me.zip || unzip -o Pathfinder-Geode.zip
+        run: unzip -o "PathfinderGD-Upload-Me (1).zip" || unzip -o PathfinderGD-Upload-Me.zip
       - name: Build the mod
         id: build
         uses: geode-sdk/build-geode-mod@main
