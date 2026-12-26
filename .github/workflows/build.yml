@@ -8,12 +8,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: unzip -q gggyuuukjg.zip -d mod
+      - name: Unzip and fix
+        run: |
+          unzip -q gggyuuukjg.zip -d mod
+          sed -i '1i #include <asp/fs/fs.hpp>' mod/src/game/Bot.cpp
       - uses: geode-sdk/build-geode-mod@main
         id: build
         with:
           path: ./mod
           target: Android64
+      - name: SHOW ERRORS
+        if: failure()
+        run: cmake --build mod/build -- -k 0 2>&1 | grep -iE "error|undefined" | head -40
       - uses: actions/upload-artifact@v7
         with:
           name: gggyuuukjg
