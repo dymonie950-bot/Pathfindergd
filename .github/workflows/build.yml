@@ -1,30 +1,76 @@
-name: Build gggyuuukjg
+name: Build Geode Mod
+
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - "**"
+
+permissions:
+  contents: read
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    name: ${{ matrix.config.name }}
+    runs-on: ${{ matrix.config.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - name: Android64
+            os: ubuntu-latest
+            target: Android64
+          - name: Android32
+            os: ubuntu-latest
+            target: Android32
+          - name: Windows
+            os: windows-latest
+            target: Win64
+
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Unzip the newest gggyuuukjg zip
+      - name: Get the files
+        uses: actions/checkout@v7
+
+      # Works with the project files, or with just the zip uploaded to the repo.
+      - name: Find the mod
+        id: mod
+        shell: bash
         run: |
-          for f in gggyuuukjg*.zip; do echo "$(git log -1 --format=%ct -- "$f") $f"; done | sort -n | tail -n 1 | cut -d' ' -f2- > /tmp/zip
-          echo "Using: $(cat /tmp/zip)"
-          unzip -q "$(cat /tmp/zip)" -d mod
-          grep '"version"' mod/mod.json
-      - uses: geode-sdk/build-geode-mod@main
+          shopt -s nullglob
+          if [ ! -f mod.json ]; then
+            for z in *.zip; do
+              echo "Unpacking $z"
+              unzip -o -q "$z" || 7z x -y "$z"
+            done
+          fi
+          file=$(find . -maxdepth 3 -name mod.json -not -path './.git/*' -print -quit)
+          if [ -z "$file" ]; then
+            echo "::error::No mod.json found. Upload AutoDecoChat.zip to the main page of this repository."
+            exit 1
+          fi
+          echo "path=$(dirname "$file")/" >> "$GITHUB_OUTPUT"
+
+      # Uses the Geode version written in mod.json (6.1.0).
+      - name: Build the mod
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          combine: true
+          target: ${{ matrix.config.target }}
+          path: ${{ steps.mod.outputs.path }}
+
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    needs: build
+    # Still packages the platforms that worked if another one failed.
+    if: ${{ !cancelled() }}
+    steps:
+      - name: Combine into one .geode file
+        uses: geode-sdk/build-geode-mod/combine@main
         id: build
+
+      - name: Upload the mod
+        uses: actions/upload-artifact@v7
         with:
-          path: ./mod
-          target: Android64
-      - name: SHOW ERRORS
-        if: failure()
-        run: cmake --build mod/build -- -k 0 2>&1 | grep -iE "error|undefined" | head -40
-      - uses: actions/upload-artifact@v7
-        with:
-          name: gggyuuukjg
+          name: Build Output
           path: ${{ steps.build.outputs.build-output }}
